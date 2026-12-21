@@ -1,0 +1,66 @@
+{
+  "name": "krikbuzz-live",
+  "version": "0.1.0",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "db:up": "docker compose up -d --wait db",
+    "db:down": "docker compose stop db",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:prepare": "npm run db:generate && npm run db:migrate",
+    "local": "npm run setup && npm run db:up && npm run db:prepare",
+    "admin:promote": "node --import tsx scripts/promote.ts",
+    "dev": "concurrently -k -n api,web \"node --watch --import tsx server/main.ts\" \"vite\"",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run db:generate && npm run typecheck && tsc -p tsconfig.server.json && vite build",
+    "start": "node dist/server/main.js",
+    "test": "vitest run",
+    "check": "npm run build && npm test",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": "^22.13.0 || ^24.0.0"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "5.3.2",
+    "@fontsource/barlow-condensed": "5.3.1",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "dotenv": "18.0.10",
+    "express": "5.3.0",
+    "express-rate-limit": "8.7.6",
+    "helmet": "9.0.0",
+    "jose": "6.3.1",
+    "lucide-react": "1.94.0",
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@types/express": "5.0.6",
+    "@types/node": "24.19.5",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/supertest": "7.2.1",
+    "@vitejs/plugin-react": "5.2.0",
+    "concurrently": "9.2.5",
+    "prettier": "3.10.3",
+    "prisma": "7.10.1",
+    "supertest": "7.3.2",
+    "tailwindcss": "4.3.5",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "vitest": "4.1.12"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.1"
+    }
+  }
+}

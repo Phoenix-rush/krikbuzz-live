@@ -1,0 +1,39 @@
+name: Build and test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: runner
+          POSTGRES_DB: krikbuzz_ci
+          POSTGRES_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}-ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U runner -d krikbuzz_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://runner:${{ github.run_id }}-${{ github.run_attempt }}-ci@127.0.0.1:5432/krikbuzz_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run db:migrate
+      - run: npm run check
+      - name: Verify the production build
+        run: |
+          export JWT_SECRET="$(openssl rand -hex 48)"
+          node dist/server/main.js &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl --retry 12 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:4000/api/ready
+          npm run smoke

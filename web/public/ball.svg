@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 510 295" fill="none">
+  <defs>
+    <radialGradient id="skin" cx=".24" cy=".22" r=".79">
+      <stop stop-color="#e7ffa3"/><stop offset=".50" stop-color="#bff955"/><stop offset=".83" stop-color="#a1de3c"/><stop offset="1" stop-color="#77a924"/>
+    </radialGradient>
+    <pattern id="grain" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="1" fill="#15240b" opacity=".24"/></pattern>
+    <clipPath id="edge"><circle r="108"/></clipPath>
+    <path id="arc" d="M-118 2 Q0 -101 118 2"/>
+  </defs>
+  <g transform="translate(302 157) rotate(-37)">
+    <g stroke="#909bff" opacity=".19">
+      <circle r="135"/><circle r="167"/><circle r="214"/><circle r="255"/>
+      <path d="M-352 -58H57M-230 52H226M-301 95H67M-10 -180V180"/>
+    </g>
+    <g fill="#6d74f5">
+      <path d="M-371 -14 -37 -52V4z"/><path d="M-347 6 -54 20V54z"/><path d="M-298 -48 -65 -83V-70z"/>
+    </g>
+    <path d="M-295 -3H-48 M-224 45H-128 M-200 -81H-62 M132 52H242" stroke="#cbf96d" stroke-width="2"/>
+    <circle r="110" cy="9" fill="#0f1531" opacity=".66"/>
+    <circle r="108" fill="url(#skin)"/>
+    <g clip-path="url(#edge)" transform="rotate(-19)">
+      <path d="M-126 26Q-26 117 117 6V117H-126Z" fill="url(#grain)"/>
+      <use href="#arc" stroke="#84b629" stroke-width="24"/>
+      <use href="#arc" stroke="#e2ff90" stroke-width="18"/>
+      <use href="#arc" stroke="#243b16" stroke-width="3"/>
+      <g stroke="#43581a" stroke-linecap="round" stroke-width="3.2" stroke-dasharray="2.5 5.5">
+        <use href="#arc" y="-6"/><use href="#arc" y="6"/>
+        <use href="#arc" y="-14"/><use href="#arc" y="14"/>
+      </g>
+    </g>
+  </g>
+</svg>

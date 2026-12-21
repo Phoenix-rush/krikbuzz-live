@@ -1,0 +1,17 @@
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+coverage/
+server/generated/
+*.log
+*.tsbuildinfo
+.DS_Store
+*.pem
+*.key
+.playwright/
+playwright-report/
+test-results/
+.vscode/
+.idea/
