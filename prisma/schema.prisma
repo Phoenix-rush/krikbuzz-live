@@ -29,4 +29,22 @@ model Match {
   venue        String
   oversPerSide Int
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  seq        Int       @default(0)
+  lastBallAt DateTime? @db.Timestamptz(3)
+  score      Json?
+  balls      Ball[]
+}
+
+model Ball {
+  matchId   String
+  seq       Int
+  game      Int
+  innings   Int
+  over      Int
+  payload   Json
+  createdAt DateTime @db.Timestamptz(3)
+  match     Match    @relation(fields: [matchId], references: [id], onDelete: Restrict)
+
+  @@id([matchId, seq])
+  @@index([matchId, game, innings, over])
 }

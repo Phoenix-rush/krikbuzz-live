@@ -1,3 +1,4 @@
+import { appendBall } from '../server/deliveries.js';
 import 'dotenv/config';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
@@ -137,7 +138,8 @@ it('checks the current database role even for an already issued token', async ()
   await db.user.update({ where, data: { role: 'admin' } });
   const admin = await overview().expect(200);
   expect(admin.body.matches).toBe(1);
-  await simulate(body.token).expect(501); // Replace with delivery assertions on Day 2.
+  const simulated = await simulate(body.token).expect(200);
+  expect(simulated.body.ball).toMatchObject({ matchId: 'demo', type: 'ball', seq: 1 });
   await db.user.update({ where, data: { role: 'fan' } });
   await overview().expect(403);
   await db.user.delete({ where });
@@ -161,4 +163,73 @@ it('returns JSON for unknown API routes', async () => {
 });
 it('refuses an empty signing key', () => {
   expect(() => readEnv({ DATABASE_URL: url, JWT_SECRET: '' })).toThrow(/JWT_SECRET/);
+});
+
+it('returns ordered catch-up events, persists across clients and rejects invalid cursors', async () => {
+  const id = 'catchup';
+  await db.match.create({ data: { id, home: 'A', away: 'B', venue: 'Test', oversPerSide: 1 } });
+  for (const outcome of ['1', 'Wd', '4', '0'] as const) await appendBall(db, id, false, outcome);
+  const result = await agent.get('/api/matches/catchup/balls?since=1').expect(200);
+  expect(result.body.balls.map((b: { seq: number }) => b.seq)).toEqual([2, 3, 4]);
+  expect(result.body.balls[0]).toMatchObject({ legal: false, overs: '0.1', runs: 1 });
+  const secondDb = connectDatabase(url!, schema);
+  try {
+    const secondApp = request(createApp({ db: secondDb, secret }));
+    const score = await secondApp.get('/api/matches/catchup/score').expect(200);
+    expect(score.body).toMatchObject({ seq: 4, state: { score: 6, legalBalls: 3 } });
+    const fifth = await appendBall(secondDb, id, false, 'W');
+    expect(fifth).toMatchObject({ seq: 5, score: 6, wickets: 1 });
+  } finally {
+    await secondDb.$disconnect();
+  }
+  await agent.get('/api/matches/catchup/balls?since=5').expect(200, { balls: [] });
+  for (const cursor of ['-1', '1.2', 'oops', '1&since=3', '9007199254740993']) {
+    await agent.get('/api/matches/catchup/balls?since=' + cursor).expect(400);
+  }
+  await agent.get('/api/matches/missing/balls').expect(404);
+  await agent.get('/api/matches/missing/score').expect(404);
+});
+it('serializes concurrent manual writes, and only one automatic writer wins a slot', async () => {
+  const id = 'concurrent';
+  await db.match.create({ data: { id, home: 'A', away: 'B', venue: 'Test', oversPerSide: 20 } });
+  const attempts = await Promise.all([
+    appendBall(db, id, true, '0'),
+    appendBall(db, id, true, '1'),
+  ]);
+  expect(attempts.filter(Boolean)).toHaveLength(1);
+  await Promise.all(Array.from({ length: 6 }, () => appendBall(db, id, false, '1')));
+  const rows = await db.ball.findMany({ where: { matchId: id }, orderBy: { seq: 'asc' } });
+  expect(rows.map((r) => r.seq)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  const m = await db.match.findUniqueOrThrow({ where: { id } });
+  expect(m.seq).toBe(7);
+});
+it('keeps match sequence increasing across innings and games', async () => {
+  const id = 'rollover';
+  await db.match.create({ data: { id, home: 'A', away: 'B', venue: 'Test', oversPerSide: 1 } });
+  for (let i = 0; i < 6; i++) await appendBall(db, id, false, '0');
+  expect(await appendBall(db, id, false, 'Wd')).toMatchObject({
+    game: 1,
+    innings: 2,
+    seq: 7,
+    phase: 'complete',
+  });
+  expect(await appendBall(db, id, false, '6')).toMatchObject({
+    game: 2,
+    innings: 1,
+    seq: 8,
+    score: 6,
+  });
+});
+it('rolls back the counter if a delivery insert fails', async () => {
+  const id = 'rollback';
+  await db.match.create({ data: { id, home: 'A', away: 'B', venue: 'Test', oversPerSide: 1 } });
+  await db.ball.create({
+    data: { matchId: id, seq: 1, game: 1, innings: 1, over: 1, payload: {}, createdAt: new Date() },
+  });
+  await expect(appendBall(db, id, false, '4')).rejects.toThrow();
+  expect(await db.match.findUniqueOrThrow({ where: { id } })).toMatchObject({
+    seq: 0,
+    lastBallAt: null,
+    score: null,
+  });
 });

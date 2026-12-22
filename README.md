@@ -1,6 +1,6 @@
 # Krikbuzz Live
 
-A mobile-first cricket match centre. This first build serves a fictional T20 fixture, both playing XIs, public match access, fan accounts and server-enforced roles. The pre-match view is intentional. No deliveries have been generated yet.
+A mobile-first cricket match centre. The current build runs a continuous fictional T20 demo fixture with a PostgreSQL-backed transactional delivery log, live scoreboard polling, fan accounts, and server-enforced roles.
 
 ## Run locally
 
@@ -41,14 +41,23 @@ Use a dedicated local PostgreSQL 17 database. Run `npm ci` and `npm run setup`. 
 | POST /api/auth/login | Public | Send email and password. Returns 200 with token and user |
 | GET /api/auth/me | Bearer | Current public user fields |
 | GET /api/matches | Public | Object containing a matches array with id demo |
+| GET /api/matches/:id/score | Public | Current `seq`, JSON scoreboard `state`, `lastBallAt`, and latest 24 deliveries |
+| GET /api/matches/:id/balls?since=seq | Public | Ordered `balls` array containing every delivery after `since` |
 | GET /api/admin/overview | Admin | Counts of matches and users |
-| POST /api/matches/:id/simulate | Admin | Guard only. Returns 401 for anonymous requests, 403 for fans and 501 for admins until the engine lands |
+| POST /api/matches/:id/simulate | Admin | Appends and persists one simulated delivery (`401` anonymous, `403` fan, `200` admin) |
 
 Send JSON and an `Authorization: Bearer <token>` header for protected calls. Authentication responses expose id, name, email and role. Unexpected signup fields are rejected. Account creation conflicts return 409.
 
+## Simulated cricket rules (Day 2 subset)
+
+- **Monotonic sequence vs. legal balls:** Every delivery event (including wides and no-balls) increments the match-wide monotonic `seq` across innings and looping games. Only legal deliveries advance `legalBalls` and the `overs` counter.
+- **Outcomes and extras:** Supports `0`, `1`, `2`, `3`, `4`, `6`, `W`, `Wd`, and `Nb`. Wides and no-balls add a single extra run (`1`) and do not consume a legal ball; no-balls also arm a `freeHit` on the next delivery.
+- **Wickets and free hits:** All wickets are bowled (`W`). On a free hit, a bowled outcome (`W`) resolves as `0` runs while still consuming the legal ball and clearing the free hit.
+- **Innings and match flow:** The home side (`Ranchi Rockets`) bats first against fictional rosters (`shared/squads.ts`). An innings ends at 10 wickets, `oversPerSide` overs, or a completed chase. Ties stand as `Match tied`, and the next delivery after a completed game starts `game + 1` while `seq` continues monotonically.
+
 ## Production-shaped local check
 
-Run `npm run build` then `npm start`. The server serves the compiled web app and API at [one origin](http://127.0.0.1:4000). In a second terminal run `npm run smoke`. To test a deployed host, pass its HTTPS origin using `npm run smoke -- https://your-host.example`. The script checks the web shell, health, readiness, demo fixture and rejected unauthenticated simulation.
+Run `npm run build` then `npm start`. The server serves the compiled web app and API at [one origin](http://127.0.0.1:4000). In a second terminal run `npm run smoke` and `node scripts/check-live.mjs`. To test a deployed host, pass its HTTPS origin using `npm run smoke -- https://your-host.example`. The scripts check the web shell, health, readiness, demo fixture, rejected unauthenticated simulation, advancing live deliveries, and contiguous REST replay.
 
 For a future deployment, use a long-running Node process, a durable PostgreSQL database and HTTPS. Install the build dependencies with `npm ci`, run `npm run build`, run `npm run db:migrate` with direct database access once per release, and start with `npm start`. Set a fresh random JWT_SECRET of at least 43 characters on the host. Configure TRUST_PROXY_HOPS only for a verified proxy path. Confirm that the service accepts WebSocket upgrades before selecting the final host.
 
@@ -57,10 +66,10 @@ For a future deployment, use a long-running Node process, a durable PostgreSQL d
 | Area | Current state |
 | --- | --- |
 | M1 | Fan signup, login, bearer identity, server-side admin permissions, tests |
-| M2 | Demo fixture only. Ball persistence and scoring pending |
-| M3–M6 | WebSockets, predictions, fan chat and AI pending |
-| M7 | Responsive fixture and account interface, keyboard navigation, loading, empty and retry states. Further screens pending |
-| Engineering | Prisma migration, automated API tests, build, smoke test and CI definition present |
-| Extras | Pending. No measured load result or public deployment claimed |
+| M2 | Transactional delivery log (`Ball`), persistent JSON scoreboard snapshots, looping `demo` simulator, REST catch-up (`?since=seq`), admin simulation |
+| M3–M6 | WebSockets, predictions, fan chat and AI commentary/Q&A pending |
+| M7 | Responsive live scoreboard with delivery animations, 6-ball current over tracker, recent deliveries drawer, Playing XI status, keyboard navigation, and offline/retry states |
+| Engineering | Additive Prisma migrations, 32 automated tests (API, cricket engine, UI helpers), production build, live smoke check, and CI workflow |
+| Extras | Pending. No measured WebSocket load result or public deployment claimed |
 
 Read [ARCHITECTURE.md](ARCHITECTURE.md) for the design. Record meaningful AI assistance, decisions and checks in [AI-USAGE.md](AI-USAGE.md).

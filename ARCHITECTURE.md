@@ -4,34 +4,37 @@
 
 ```mermaid
 flowchart TD
-  A[React web client] --> B{Request}
-  B -->|Public| C[Health and fixtures]
+  A[React web client] -->|Poll score and replay| B{Request}
+  B -->|Public| C[Health, fixtures, score and balls]
   B -->|Credentials| D[Validate input and hash password]
   B -->|Bearer| E[Verify token and load current user]
   E -->|Fan or admin| F[Account]
-  E -->|Admin only| G[Admin overview]
-  C --> H[(PostgreSQL)]
+  E -->|Admin only| G[Admin overview and manual simulate]
+  S[Demo simulator loop] -->|Conditional lock + tx| H[(PostgreSQL)]
+  C --> H
   D --> H
   E --> H
   G --> H
 ```
 
-One Node service serves static assets and JSON. During development Vite proxies /api. The same origin will later carry /ws. The server can accept a match connection without requiring signup.
+One Node service serves static assets and JSON. During development Vite proxies `/api/` and `/ws`. The same origin will later carry `/ws` for WebSocket live delivery; currently the client polls `GET /api/matches/:id/score` every second and supports cursor replay via `GET /api/matches/:id/balls?since=seq`.
 
 | Table | Identity | Invariants |
 | --- | --- | --- |
 | User | UUID | Normalized email is unique. Only the hash is persisted. The database defaults role to fan. |
-| Match | Text ID | The migration creates demo exactly once. Overs per side must be positive. |
+| Match | Text ID | The migration creates `demo` once. `oversPerSide > 0`. Holds `seq`, `lastBallAt`, and the latest JSON `score` snapshot. |
+| Ball | `(matchId, seq)` | Positive `seq`, `game`, `innings` (`1` or `2`), and `over`. Stores the immutable delivery `payload` JSON and timestamp. |
 
-The two fictional squads are currently display data. Move them to a shared canonical roster with stable player IDs before calculating player statistics. Ball history and player totals must come from persisted events.
+The two fictional rosters live in `shared/squads.ts` so both the live scoreboard and Playing XI panels share player order cleanly while keeping statistics derived solely from persisted `Ball` and `Match.score` records.
 
 ## Decisions and limits
 
-- PostgreSQL resolves simultaneous signups through the unique index. Both requests may pass input validation. Exactly one insert can win.
-- Password verification uses asynchronous Node scrypt with a random salt and a versioned format. CPU and memory pressure still need monitoring. The current limiter counts requests per IP on one process. Multiple API replicas will need shared limits.
-- A signed token identifies a user for two hours. The server reads the current account on protected actions so access changes apply immediately. This costs one indexed read. Public score viewing needs no identity lookup.
-- A browser reload restores the token from session storage. Sign-out clears the tab's local token. An already copied token can still work until expiry, so the next hardening step would be server-side session revocation. Script injection is also a risk for browser-readable tokens.
-- A protected admin overview is functional. The simulation route deliberately returns 501 to an authorized admin until there is a real delivery engine.
+- **Transactional delivery log and snapshots:** `appendBall` runs in a PostgreSQL `ReadCommitted` transaction. A conditional `updateMany` on `Match` (`seq + 1` and `lastBallAt` cadence gate for automatic ticks) serializes competing writers on the same match row, inserts the `Ball` row, and updates `Match.score` with the new JSON snapshot atomically. Any insert failure rolls back `Match.seq`, `lastBallAt`, and `score`.
+- **Event `seq` vs. legal balls:** Every delivery event (including wides and no-balls) increments `seq` monotonically across innings and looping games. Only legal deliveries advance `legalBalls` and `overs`. Simulated rules cover single-run `Wd`/`Nb`, bowled wickets (`W`), `freeHit` carryover (suppressing bowled wickets), home batting first, and standing ties.
+- **Snapshot consistency and streaming catch-up:** `readScore` reads `Match.seq`/`Match.score` and bounds `Ball` queries with `seq <= m.seq` so a concurrent write cannot leak into an older snapshot. `replay` streams batches of 500 contiguous rows from `since` through the snapshot upper bound so long matches do not load full history into memory.
+- **Client polling & UI isolation:** `LiveScore` polls `/api/matches/demo/score` once per second, suppresses re-renders when `seq` has not advanced, animates only newly observed `4`/`6`/`W`/`Nb`/`Wd` deliveries (never on initial mount or reload, respecting `prefers-reduced-motion`), and exposes offline/stalled retry states.
+- **Auth & rate limiting:** PostgreSQL resolves simultaneous signups via the unique index on `User.email`. Passwords use async Node `scrypt`. Signed `HS256` JWTs last two hours; protected routes re-read the user row on each request so role changes apply immediately. The in-memory rate limiter is per-process.
+- **Pending milestones:** WebSocket (`/ws`) push delivery, over predictions, fan chat, and AI commentary/Q&A remain future work and are not implemented in this build.
 
 ## Next design decisions to validate
 

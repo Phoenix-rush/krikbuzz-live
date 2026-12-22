@@ -1,3 +1,4 @@
+import { matchRoutes } from './match-routes.js';
 import express, { type ErrorRequestHandler } from 'express';
 import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
@@ -53,10 +54,8 @@ export function createApp({ db, secret, proxyHops = 0, authLimit = 60 }: Options
     const [users, matches] = await Promise.all([db.user.count(), db.match.count()]);
     res.json({ users, matches });
   });
-  // The delivery engine is the next milestone. Never report a simulated ball yet.
-  app.post('/api/matches/:id/simulate', auth.requireUser, auth.requireAdmin, (_req, res) => {
-    res.status(501).json({ error: 'Simulator is not installed in this build.' });
-  });
+
+  app.use('/api/matches', matchRoutes(db, auth.requireUser, auth.requireAdmin));
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Unknown API route.' }));
   app.use(express.static(resolve('dist/web'), { index: 'index.html' }));
   const onError: ErrorRequestHandler = (err, _req, res, next) => {

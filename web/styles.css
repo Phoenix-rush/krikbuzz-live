@@ -192,25 +192,45 @@ h2 {
 }
 .team-switch button {
   display: flex;
-  gap: 9px;
+  gap: 8px;
   align-items: center;
   padding: 0 6px 13px;
   border-bottom: 3px solid transparent;
   font-size: 14px;
   color: var(--dim);
   font-weight: 750;
+  min-width: 0;
 }
-.team-switch button[aria-pressed='true'] {
+.team-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.team-bat-pill {
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  background: #eef6d6;
+  color: #365314;
+}
+.team-switch button[data-team='home'][aria-pressed='true'],
+.team-switch button[data-team='home']:hover {
   color: var(--accent);
   border-color: var(--accent);
 }
-.team-switch button:hover {
-  color: var(--accent);
+.team-switch button[data-team='away'][aria-pressed='true'],
+.team-switch button[data-team='away']:hover {
+  color: #b54426;
+  border-color: #b54426;
 }
 .team-switch button:focus-visible {
   outline-offset: 0;
 }
 .crest {
+  flex-shrink: 0;
   width: 30px;
   height: 30px;
   display: grid;
@@ -225,29 +245,100 @@ h2 {
   color: #a64228;
   background: #ffebe3;
 }
-ol {
-  padding: 0 26px 7px;
+.squad-list {
+  padding: 0 26px 10px;
+  list-style: none;
+  margin: 0;
 }
-li {
-  height: 53px;
+.squad-row {
+  min-height: 54px;
+  padding-block: 8px;
   display: flex;
   align-items: center;
   gap: 10px;
   font-size: 14px;
 }
-li + li {
+.squad-row + .squad-row {
   border-top: 1px solid #eef0f5;
 }
-li strong {
+.squad-row[data-status='striker'] {
+  background: linear-gradient(90deg, #f3f1ff 0%, transparent 100%);
+  margin-inline: -10px;
+  padding-inline: 10px;
+  border-radius: 8px;
+}
+.squad-row[data-status='out'] strong {
+  color: #7c849d;
+  text-decoration: line-through;
+}
+.squad-row[data-status='out'] .player-stat {
+  color: #7c849d;
+}
+.player-main {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+.player-name-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.squad-row strong {
   font-weight: 750;
+}
+.role-sub {
+  display: none;
+  font-size: 12px;
+  color: var(--dim);
+}
+.squad-row:has(.player-stat) .role-sub {
+  display: block;
+}
+.player-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 750;
+}
+.player-badge.striker {
+  background: #5144cd;
+  color: #fff;
+}
+.squad-striker-star {
+  color: var(--accent);
+  font-weight: 900;
+  margin-left: 1px;
+}
+.player-badge.active {
+  background: #e8f5c8;
+  color: #365314;
+}
+.player-badge.out {
+  background: #f1f3f8;
+  color: #6b7280;
+}
+.player-badge.bowling {
+  background: #ffebe3;
+  color: #a64228;
+}
+.player-stat {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+  font-size: 13px;
+  color: var(--ink);
+  white-space: nowrap;
 }
 .number {
   font-variant-numeric: tabular-nums;
   font-weight: 650;
   color: #69738c;
-  margin-right: 6px;
+  margin-right: 4px;
   min-width: 22px;
   font-size: 13px;
+  flex-shrink: 0;
 }
 .captain {
   display: grid;
@@ -259,12 +350,14 @@ li strong {
   color: #414979;
   font-size: 11px;
   font-weight: 800;
+  flex-shrink: 0;
 }
 .role {
   font-weight: 550;
   margin-left: auto;
   color: var(--dim);
   font-size: 13px;
+  white-space: nowrap;
 }
 .loading,
 .account {
@@ -405,7 +498,7 @@ footer span {
   }
   .panel-title,
   .team-switch,
-  ol,
+  .squad-list,
   .account {
     padding-inline: 18px;
   }
@@ -494,7 +587,7 @@ footer span {
   .number {
     font-size: 12px;
   }
-  li {
+  .squad-row {
     gap: 7px;
   }
   input {
@@ -515,8 +608,9 @@ footer span {
     right: -12%;
   }
   .team-switch {
-    gap: 10px;
+    gap: 8px;
     justify-content: space-between;
+    flex-wrap: wrap;
   }
   .crest {
     width: 24px;
@@ -524,11 +618,11 @@ footer span {
   }
   .team-switch button {
     font-size: 12px;
-    gap: 4px;
+    gap: 5px;
   }
   .panel-title,
   .team-switch,
-  ol,
+  .squad-list,
   .account {
     padding-inline: 14px;
   }
@@ -536,9 +630,13 @@ footer span {
     margin-right: 0;
   }
   .brand {
-    font-size: 22px;
+    font-size: 21px;
+  }
+  .account-link {
+    padding: 6px 9px;
+    font-size: 12px;
   }
   .account-link span {
-    max-width: 82px;
+    max-width: 72px;
   }
 }
