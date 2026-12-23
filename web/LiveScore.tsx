@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Rocket, Waves, RefreshCw, Sparkles } from 'lucide-react';
-import { api } from './api.js';
+import { useLiveMatch } from './useLiveMatch.js';
 import type { Fixture } from '../shared/contracts.js';
 import { squads } from '../shared/squads.js';
-import { overs, rate, type BallEvent, type ScoreView, type State } from '../shared/cricket.js';
+import { overs, rate, type BallEvent, type State } from '../shared/cricket.js';
 import {
   classifyOutcome,
   deliveryHeadline,
@@ -31,65 +31,30 @@ function describeBall(ball: BallEvent): string {
 }
 
 export function LiveScore({ match, onStateChange }: LiveScoreProps) {
-  const [data, setData] = useState<ScoreView | null>(null);
-  const [offline, setOffline] = useState(false);
-  const [stalled, setStalled] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const { data, offline, stalled, status: connection, retry, liveSeq } = useLiveMatch(match);
   const [animated, setAnimated] = useState<{ seq: number; outcome: AnimatedOutcome } | null>(null);
-
-  const initialSeqRef = useRef<number | null>(null);
+  const previous = useRef<number | null>(null);
 
   useEffect(() => {
-    let active = true;
-    let timer: number | undefined;
-    let animTimer: number | undefined;
-    let lastSeq = -1;
-    let lastProgress = performance.now();
-
-    async function refresh() {
-      try {
-        const score = await api<ScoreView>('/matches/' + encodeURIComponent(match.id) + '/score');
-        if (!active) return;
-
-        if (score.seq > lastSeq) {
-          const previousSeq = initialSeqRef.current;
-          initialSeqRef.current = score.seq;
-          lastSeq = score.seq;
-          lastProgress = performance.now();
-
-          setData((previous) => (previous && score.seq < previous.seq ? previous : score));
-          onStateChange?.(score.state);
-
-          const animOutcome = getAnimatedOutcome(previousSeq, score.seq, score.recent[0]);
-          if (animOutcome) {
-            window.clearTimeout(animTimer);
-            setAnimated({ seq: score.seq, outcome: animOutcome });
-            animTimer = window.setTimeout(() => {
-              if (active) setAnimated(null);
-            }, 1800);
-          }
-        }
-
-        const nextStalled = performance.now() - lastProgress > 6500;
-        setStalled((prev) => (prev === nextStalled ? prev : nextStalled));
-        setOffline((prev) => (prev ? false : prev));
-      } catch {
-        if (active) setOffline((prev) => (prev ? prev : true));
-      } finally {
-        if (active) timer = window.setTimeout(refresh, 1000);
-      }
+    if (data) onStateChange?.(data.state);
+  }, [data, onStateChange]);
+  useEffect(() => {
+    if (!data) return;
+    const before = previous.current;
+    previous.current = data.seq;
+    const outcome =
+      liveSeq === data.seq ? getAnimatedOutcome(before, data.seq, data.recent[0]) : null;
+    if (!outcome) {
+      setAnimated(null);
+      return;
     }
-
-    void refresh();
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-      window.clearTimeout(animTimer);
-    };
-  }, [match.id, attempt, onStateChange]);
+    setAnimated({ seq: data.seq, outcome });
+    const timer = window.setTimeout(() => setAnimated(null), 1800);
+    return () => window.clearTimeout(timer);
+  }, [data, liveSeq]);
 
   const retryButton = (
-    <button type="button" className="kb-retry-btn" onClick={() => setAttempt((n) => n + 1)}>
+    <button type="button" className="kb-retry-btn" onClick={retry}>
       <RefreshCw size={14} aria-hidden="true" />
       Retry
     </button>
@@ -98,7 +63,7 @@ export function LiveScore({ match, onStateChange }: LiveScoreProps) {
   if (!data) {
     return (
       <section className="kb-board kb-board-loading" role="status">
-        {offline ? (
+        {connection !== 'connecting' ? (
           <span className="kb-loading-msg">Can't reach the scoreboard. {retryButton}</span>
         ) : (
           <span className="kb-loading-msg">Loading live scoreboard…</span>
@@ -115,17 +80,24 @@ export function LiveScore({ match, onStateChange }: LiveScoreProps) {
   const left = match.oversPerSide * 6 - s.legalBalls;
   const required = (s.target ?? 0) - s.score;
 
-  const status = offline
-    ? 'Reconnecting'
-    : stalled
-      ? 'Updates delayed'
-      : !last
-        ? 'Waiting for first ball'
-        : s.phase === 'interval'
-          ? 'Innings break'
-          : s.phase === 'complete'
-            ? 'Result'
-            : 'Live';
+  const status =
+    connection === 'offline'
+      ? 'Offline'
+      : connection === 'syncing'
+        ? 'Catching up'
+        : connection === 'fallback'
+          ? 'Using backup'
+          : offline
+            ? 'Reconnecting'
+            : stalled
+              ? 'Updates delayed'
+              : !last
+                ? 'Waiting for first ball'
+                : s.phase === 'interval'
+                  ? 'Innings break'
+                  : s.phase === 'complete'
+                    ? 'Result'
+                    : 'Live';
 
   const statusKind = offline
     ? 'offline'
@@ -157,7 +129,13 @@ export function LiveScore({ match, onStateChange }: LiveScoreProps) {
   const lastBowlSide = lastBatSide === 'home' ? 'away' : 'home';
 
   return (
-    <section className="kb-board" data-side={side} aria-label="Live demo scoreboard">
+    <section
+      className="kb-board"
+      data-side={side}
+      data-seq={data.seq}
+      data-connection={connection}
+      aria-label="Live demo scoreboard"
+    >
       <div className="kb-top">
         <div className="kb-top-left">
           {statusKind === 'live' ? (

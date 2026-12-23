@@ -1,3 +1,4 @@
+import { attachRealtime } from './realtime.js';
 import { readEnv } from './env.js';
 import { connectDatabase } from './db.js';
 import { createApp } from './app.js';
@@ -12,11 +13,13 @@ const app = createApp({ db, secret: env.JWT_SECRET, proxyHops: env.TRUST_PROXY_H
 const server = app.listen(env.PORT, '0.0.0.0', () =>
   console.log('Krikbuzz listening on ' + env.PORT),
 );
+const stopRealtime = attachRealtime(server, db);
 const stopDemo = startDemo(db);
 let closing = false;
 async function stop() {
   if (closing) return;
   closing = true;
+  stopRealtime();
   setTimeout(() => process.exit(1), 10000).unref();
   const drained = new Promise<void>((resolve) => server.close(() => resolve()));
   await Promise.all([drained, stopDemo()]);

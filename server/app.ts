@@ -31,6 +31,12 @@ export function createApp({ db, secret, proxyHops = 0, authLimit = 60 }: Options
       return res.status(503).json({ error: 'Database unavailable.' });
     }
   });
+  // Same clock as Ball.createdAt. Used by the end-to-end latency check.
+  app.get('/api/clock', async (_req, res) => {
+    const [sample] = await db.$queryRaw<Array<{ now: Date }>>`SELECT clock_timestamp() AS "now"`;
+    if (!sample) return res.sendStatus(503);
+    return res.json({ epochMs: sample.now.getTime() });
+  });
   const auth = createAuth(db, secret);
   app.use(
     ['/api/auth/signup', '/api/auth/login'],

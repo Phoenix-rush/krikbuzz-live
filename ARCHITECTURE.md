@@ -4,20 +4,23 @@
 
 ```mermaid
 flowchart TD
-  A[React web client] -->|Poll score and replay| B{Request}
-  B -->|Public| C[Health, fixtures, score and balls]
+  A[React web client] -->|Initial score & HTTP backup| B{HTTP / WS}
+  A <-->|/ws?matchId=demo&since=seq| W[Realtime WS hub]
+  B -->|Public| C[Health, clock, fixtures, score & balls]
   B -->|Credentials| D[Validate input and hash password]
   B -->|Bearer| E[Verify token and load current user]
   E -->|Fan or admin| F[Account]
   E -->|Admin only| G[Admin overview and manual simulate]
   S[Demo simulator loop] -->|Conditional lock + tx| H[(PostgreSQL)]
+  S -->|notifyCommitted| W
+  W -->|500 ms reconcile & replay| H
   C --> H
   D --> H
   E --> H
   G --> H
 ```
 
-One Node service serves static assets and JSON. During development Vite proxies `/api/` and `/ws`. The same origin will later carry `/ws` for WebSocket live delivery; currently the client polls `GET /api/matches/:id/score` every second and supports cursor replay via `GET /api/matches/:id/balls?since=seq`.
+One Node service serves static assets, JSON routes, and `/ws` WebSocket upgrades on the same origin. During development Vite proxies `/api/` and `/ws` (`ws: true`). Clients initialize from `GET /api/matches/:id/score`, then stay synced over `/ws?matchId=demo&since=seq` with zero periodic score polling while healthy, falling back to `GET /api/matches/:id/balls?since=seq` between retries if upgrades fail. See [docs/REALTIME.md](docs/REALTIME.md) for the full delivery and recovery contract.
 
 | Table | Identity | Invariants |
 | --- | --- | --- |
@@ -32,17 +35,15 @@ The two fictional rosters live in `shared/squads.ts` so both the live scoreboard
 - **Transactional delivery log and snapshots:** `appendBall` runs in a PostgreSQL `ReadCommitted` transaction. A conditional `updateMany` on `Match` (`seq + 1` and `lastBallAt` cadence gate for automatic ticks) serializes competing writers on the same match row, inserts the `Ball` row, and updates `Match.score` with the new JSON snapshot atomically. Any insert failure rolls back `Match.seq`, `lastBallAt`, and `score`.
 - **Event `seq` vs. legal balls:** Every delivery event (including wides and no-balls) increments `seq` monotonically across innings and looping games. Only legal deliveries advance `legalBalls` and `overs`. Simulated rules cover single-run `Wd`/`Nb`, bowled wickets (`W`), `freeHit` carryover (suppressing bowled wickets), home batting first, and standing ties.
 - **Snapshot consistency and streaming catch-up:** `readScore` reads `Match.seq`/`Match.score` and bounds `Ball` queries with `seq <= m.seq` so a concurrent write cannot leak into an older snapshot. `replay` streams batches of 500 contiguous rows from `since` through the snapshot upper bound so long matches do not load full history into memory.
-- **Client polling & UI isolation:** `LiveScore` polls `/api/matches/demo/score` once per second, suppresses re-renders when `seq` has not advanced, animates only newly observed `4`/`6`/`W`/`Nb`/`Wd` deliveries (never on initial mount or reload, respecting `prefers-reduced-motion`), and exposes offline/stalled retry states.
+- **WebSocket live delivery and recovery (`server/committed.ts`, `server/realtime.ts`):** After `appendBall` commits a non-null event, `notifyCommitted` pushes the serialized frame to the active match `Room` (128-entry recent cache). A 500 ms room reconciliation check detects missed notifications or out-of-process commits. Each connected peer uses one serialized writer (`pump`) sending strictly `cursor + 1`, streaming 500-row batches from PostgreSQL on cache misses, pinging every 15 seconds, and pausing slow sockets above 256 KiB queued buffer.
+- **Client realtime state machine (`web/useLiveMatch.ts`, `web/LiveScore.tsx`):** `useLiveMatch` opens one subscription per mounted match, verifies every incoming `BallEvent` locally with `advance()`, uses reconnect snapshots strictly as a replay boundary without jumping the cursor, preserves the last score when offline, suppresses animations on historical catch-up deliveries, and enforces a 6.5-second watchdog plus HTTP `/balls` backup after repeated failures.
 - **Auth & rate limiting:** PostgreSQL resolves simultaneous signups via the unique index on `User.email`. Passwords use async Node `scrypt`. Signed `HS256` JWTs last two hours; protected routes re-read the user row on each request so role changes apply immediately. The in-memory rate limiter is per-process.
-- **Pending milestones:** WebSocket (`/ws`) push delivery, over predictions, fan chat, and AI commentary/Q&A remain future work and are not implemented in this build.
+- **Pending milestones:** Over predictions, fan chat, AI commentary/Q&A, and multi-replica Redis pub/sub remain future work and are not implemented in this build.
 
 ## Next design decisions to validate
 
-1. Keep the external match ID demo and a monotonic delivery sequence across looping games. Use a separate game ID, innings and over for prediction identity. Count wides and no-balls as events, with no increase to the legal ball counter.
-2. Use one transaction for a delivery and its scoreboard update. Serialize competing writers on the match row. Publish after commit. A durable outbox or gap repair must handle a process failure between commit and publish.
-3. For reconnect, start buffering new events, then read the committed high-water sequence. Replay all events after the cursor up to that boundary in order. Drain newer buffered events once each. Detect gaps and repair them from the database. Bound slow-client queues.
-4. Lock predictions against the same match state that records the first delivery of an over, including an illegal first delivery. Settle each over once. Test the boundary race with concurrent requests.
-5. Generate commentary asynchronously and attach it to a delivery ID. Answer numeric questions from database aggregates. Validate facts before showing an answer, and decline unsupported requests. Never use model output to derive the score.
-6. At scale, measure fan-out bandwidth, open sockets, event-loop delay and slow-client backlogs before identifying the first bottleneck. Test a shared publish channel between replicas while keeping a single authoritative writer. The database remains the replay source.
+1. Lock predictions against the same match state that records the first delivery of an over, including an illegal first delivery. Settle each over once. Test the boundary race with concurrent requests.
+2. Generate commentary asynchronously and attach it to a delivery ID. Answer numeric questions from database aggregates. Validate facts before showing an answer, and decline unsupported requests. Never use model output to derive the score.
+3. For multi-replica scaling, add a shared publish channel (such as Redis pub/sub) while keeping a single authoritative simulator writer and PostgreSQL as the replay source. Measure socket capacity and backpressure under multi-instance load before deploying replicas.
 
-These are plans. The first build contains no WebSocket server, ball generator, model calls or performance measurements.
+These are plans for upcoming milestones. The current Day 3 build contains no prediction locking, fan chat, AI model calls, or multi-replica Redis pub/sub.

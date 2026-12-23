@@ -38,3 +38,4 @@ jobs:
           curl --retry 12 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:4000/api/ready
           npm run smoke
           node scripts/check-live.mjs
+          npm run check:ws -- http://127.0.0.1:4000 5

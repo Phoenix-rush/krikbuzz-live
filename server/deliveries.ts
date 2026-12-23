@@ -1,3 +1,4 @@
+import { notifyCommitted } from './committed.js';
 import type { Database } from './db.js';
 import {
   advance,
@@ -24,7 +25,7 @@ export async function appendBall(
   automatic: boolean,
   outcome?: Outcome,
 ): Promise<BallEvent | null> {
-  return db.$transaction(
+  const committed = await db.$transaction(
     async (tx) => {
       const [clock] = await tx.$queryRaw<Array<{ now: Date }>>`SELECT clock_timestamp() AS "now"`;
       if (!clock) throw new Error('No database clock');
@@ -72,6 +73,8 @@ export async function appendBall(
     },
     { isolationLevel: 'ReadCommitted' },
   );
+  if (committed) notifyCommitted(db, committed);
+  return committed;
 }
 
 export async function readScore(db: Database, id: string): Promise<ScoreView | null> {

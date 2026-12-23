@@ -1,6 +1,6 @@
 # Krikbuzz Live
 
-A mobile-first cricket match centre. The current build runs a continuous fictional T20 demo fixture with a PostgreSQL-backed transactional delivery log, live scoreboard polling, fan accounts, and server-enforced roles.
+A mobile-first cricket match centre. The current build runs a continuous fictional T20 demo fixture with a PostgreSQL-backed transactional delivery log, WebSocket live delivery (`/ws`) with HTTP backup replay, fan accounts, and server-enforced roles. See [docs/REALTIME.md](docs/REALTIME.md) for the streaming and recovery design.
 
 ## Run locally
 
@@ -37,6 +37,8 @@ Use a dedicated local PostgreSQL 17 database. Run `npm ci` and `npm run setup`. 
 | --- | --- | --- |
 | GET /api/health | Public | 200 with exactly `{"status":"ok"}` |
 | GET /api/ready | Public | 200 if the database answers, otherwise 503 |
+| GET /api/clock | Public | `{epochMs}` from PostgreSQL `clock_timestamp()` for latency calibration |
+| GET /ws?matchId=demo&since=seq | Public | Read-only WebSocket stream sending JSON `type: "ball"` frames in `seq` order |
 | POST /api/auth/signup | Public | Send email, password and name. Returns 201 with token and user |
 | POST /api/auth/login | Public | Send email and password. Returns 200 with token and user |
 | GET /api/auth/me | Bearer | Current public user fields |
@@ -57,9 +59,11 @@ Send JSON and an `Authorization: Bearer <token>` header for protected calls. Aut
 
 ## Production-shaped local check
 
-Run `npm run build` then `npm start`. The server serves the compiled web app and API at [one origin](http://127.0.0.1:4000). In a second terminal run `npm run smoke` and `node scripts/check-live.mjs`. To test a deployed host, pass its HTTPS origin using `npm run smoke -- https://your-host.example`. The scripts check the web shell, health, readiness, demo fixture, rejected unauthenticated simulation, advancing live deliveries, and contiguous REST replay.
+Run `npm run build` then `npm start`. The server serves the compiled web app, API, and `/ws` endpoint at [one origin](http://127.0.0.1:4000). In a second terminal run `npm run smoke`, `node scripts/check-live.mjs`, and `npm run check:ws -- http://127.0.0.1:4000 30`. To test a deployed host you control, pass its HTTPS origin (`npm run smoke -- https://your-host.example`, `npm run check:ws -- https://your-host.example 30`). The scripts check the web shell, health, readiness, demo fixture, rejected unauthenticated simulation, advancing live deliveries, contiguous REST replay, 50-client WebSocket fan-out, and reconnect catch-up.
 
-For a future deployment, use a long-running Node process, a durable PostgreSQL database and HTTPS. Install the build dependencies with `npm ci`, run `npm run build`, run `npm run db:migrate` with direct database access once per release, and start with `npm start`. Set a fresh random JWT_SECRET of at least 43 characters on the host. Configure TRUST_PROXY_HOPS only for a verified proxy path. Confirm that the service accepts WebSocket upgrades before selecting the final host.
+Measured local loopback sample (`http://127.0.0.1:4000`, 50 viewers × 30 balls = 1,500 observations, plus 1 reconnect probe missing 3 deliveries): `p50: 11.5 ms`, `p95: 13.5 ms`, `p99: 14.5 ms`, `max: 14.5 ms`, `clockUncertainty: 1.5 ms`, `conservativeMax: 16 ms`, with `0` gaps, `0` duplicates, `0` out-of-order deliveries, and `0` REST mismatches. Local loopback results do not represent public internet latency.
+
+For a future deployment, use a long-running Node process, a durable PostgreSQL database and HTTPS (or use the included `Dockerfile`). Install the build dependencies with `npm ci`, run `npm run build`, run `npm run db:migrate` with direct database access once per release, and start with `npm start`. Set a fresh random JWT_SECRET of at least 43 characters on the host. Configure TRUST_PROXY_HOPS only for a verified proxy path. Confirm that the service accepts WebSocket upgrades on `/ws` and keeps proxy idle timeouts above the 15-second heartbeat before selecting the final host.
 
 ## Feature status
 
@@ -67,9 +71,10 @@ For a future deployment, use a long-running Node process, a durable PostgreSQL d
 | --- | --- |
 | M1 | Fan signup, login, bearer identity, server-side admin permissions, tests |
 | M2 | Transactional delivery log (`Ball`), persistent JSON scoreboard snapshots, looping `demo` simulator, REST catch-up (`?since=seq`), admin simulation |
-| M3–M6 | WebSockets, predictions, fan chat and AI commentary/Q&A pending |
-| M7 | Responsive live scoreboard with delivery animations, 6-ball current over tracker, recent deliveries drawer, Playing XI status, keyboard navigation, and offline/retry states |
-| Engineering | Additive Prisma migrations, 32 automated tests (API, cricket engine, UI helpers), production build, live smoke check, and CI workflow |
-| Extras | Pending. No measured WebSocket load result or public deployment claimed |
+| M3 | Native `/ws` WebSocket delivery, post-commit room broadcast, 500 ms DB reconciliation, ordered replay, client `useLiveMatch` hook with HTTP backup, 50-client load & reconnect test |
+| M4–M6 | Predictions, fan chat and AI commentary/Q&A pending |
+| M7 | Responsive live scoreboard with delivery animations, 6-ball current over tracker, recent deliveries drawer, Playing XI status, keyboard navigation, and offline/reconnecting states |
+| Engineering | Additive Prisma migrations, 45 automated tests (API, cricket engine, realtime WebSocket, client state machine, UI helpers), Docker image, production build, smoke/live/WS checks, and CI workflow |
+| Extras | Pending. Local loopback 50-client benchmark verified; public deployment benchmark pending |
 
 Read [ARCHITECTURE.md](ARCHITECTURE.md) for the design. Record meaningful AI assistance, decisions and checks in [AI-USAGE.md](AI-USAGE.md).
