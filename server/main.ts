@@ -1,3 +1,5 @@
+import { connectBridge } from './bridge.js';
+import { startStudio } from './studio.js';
 import { attachRealtime } from './realtime.js';
 import { readEnv } from './env.js';
 import { connectDatabase } from './db.js';
@@ -14,6 +16,8 @@ const server = app.listen(env.PORT, '0.0.0.0', () =>
   console.log('Krikbuzz listening on ' + env.PORT),
 );
 const stopRealtime = attachRealtime(server, db);
+const bridge = process.env.REDIS_URL ? connectBridge(db, process.env.REDIS_URL) : undefined;
+const stopStudio = startStudio(db);
 const stopDemo = startDemo(db);
 let closing = false;
 async function stop() {
@@ -23,6 +27,8 @@ async function stop() {
   setTimeout(() => process.exit(1), 10000).unref();
   const drained = new Promise<void>((resolve) => server.close(() => resolve()));
   await Promise.all([drained, stopDemo()]);
+  bridge?.close();
+  await stopStudio();
   await db.$disconnect();
 }
 process.once('SIGTERM', () => void stop());

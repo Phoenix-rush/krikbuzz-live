@@ -1,3 +1,4 @@
+import { lineFor, withLine } from './commentary.js';
 import { settleOver } from './predictions.js';
 import { notifyCommitted } from './committed.js';
 import type { Database } from './db.js';
@@ -58,6 +59,7 @@ export async function appendBall(
         createdAt: now.toISOString(),
         ...ball,
       };
+      Object.assign(event, lineFor(event));
       await tx.ball.create({
         data: {
           matchId,
@@ -96,7 +98,7 @@ export async function readScore(db: Database, id: string): Promise<ScoreView | n
     seq: m.seq,
     state: readState(m.score, m.seq),
     lastBallAt: m.lastBallAt?.toISOString() ?? null,
-    recent: rows.map((r) => r.payload as unknown as BallEvent),
+    recent: rows.map((r) => withLine(r.payload as unknown as BallEvent)),
   };
 }
 
@@ -115,7 +117,7 @@ export async function* replay(db: Database, id: string, since: number, through: 
     for (const row of rows) {
       if (row.seq !== cursor + 1) throw new Error('Non-contiguous delivery log');
       cursor = row.seq;
-      yield row.payload as unknown as BallEvent;
+      yield withLine(row.payload as unknown as BallEvent);
     }
   }
 }

@@ -1,0 +1,337 @@
+.kb-studio {
+  --sp: clamp(16px, 2.15vw, 25px);
+  margin: 22px 0;
+  line-height: 1.5;
+  font-size: 14px;
+  color: #141b35;
+  border: 1px solid #dfe4ef;
+  background: white;
+  border-radius: 18px;
+  overflow: hidden;
+}
+.ks-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.36fr) minmax(338px, 1fr);
+}
+.ks-pair > section {
+  min-width: 0;
+  padding: var(--sp);
+}
+.ks-heading,
+.kb-studio h2,
+.ks-highs summary,
+.ks-expand,
+.ks-alerts button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.ks-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.kb-studio h2 {
+  font-weight: 800;
+  font-size: 20px;
+  letter-spacing: -0.7px;
+  line-height: 1.2;
+}
+.ks-ticker h2 svg,
+.ks-highs summary svg:first-child,
+.ks-ask h2 svg {
+  color: #5846c8;
+}
+.ks-alerts {
+  font-size: 12px;
+  font-weight: 750;
+  max-width: 100%;
+}
+.ks-alerts span:not(:empty) {
+  display: block;
+  max-width: 215px;
+  margin-top: 5px;
+}
+.ks-alerts button {
+  border: 1px solid #d9ddef;
+  border-radius: 9px;
+  color: #4334ac;
+  padding: 7px 10px;
+  gap: 6px;
+  min-height: 36px;
+}
+.ks-alerts button[aria-pressed='true'] {
+  background: #e2fcb9;
+  color: #154729;
+  border-color: #bee989;
+}
+.kb-studio button:disabled {
+  opacity: 0.63;
+  cursor: default;
+}
+.ks-caption {
+  color: #59617b;
+  font-size: 13px;
+  font-weight: 600;
+  margin: 5px 0 12px;
+}
+.ks-lines {
+  max-height: 285px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.ks-lines li {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 47px 32px minmax(0, 1fr);
+  gap: 11px;
+  min-height: 56px;
+  padding: 9px 0;
+  border-top: 1px solid #edf0f6;
+}
+.ks-lines strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 800;
+}
+.ks-lines div span {
+  display: block;
+  font-size: 10px;
+  color: #5c647c;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.ks-lines b {
+  width: 32px;
+  line-height: 32px;
+  color: #36415c;
+  background: #eceff8;
+  border-radius: 50%;
+  font-weight: 850;
+  text-align: center;
+}
+.ks-lines li:is([data-event='4'], [data-event='6']) b {
+  background: #c3f95d;
+  color: #193929;
+}
+.ks-lines li[data-event='W'] b {
+  background: #ffe3df;
+  color: #a02c23;
+}
+.ks-lines li:is([data-event='Nb'], [data-event='Wd']) b {
+  background: #fff0c6;
+  color: #704608;
+}
+.ks-lines p {
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.ks-lines li:first-child p {
+  font-weight: 780;
+}
+.ks-expand,
+.ks-retry {
+  color: #4538b6;
+  font-size: 13px;
+  font-weight: 800;
+  min-height: 36px;
+  padding-top: 6px;
+  gap: 4px;
+}
+.ks-expand[aria-expanded='true'] svg,
+.ks-highs[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.ks-ask {
+  background: linear-gradient(135deg, #fafaff, #f0f0ff);
+  border-left: 1px solid #e6e8f5;
+}
+.ks-ask h2 {
+  min-height: 36px;
+}
+.ks-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 16px 0;
+}
+.ks-topics button {
+  font-size: 13px;
+  font-weight: 750;
+  padding: 7px 11px;
+  min-height: 36px;
+  background: white;
+  border: 1px solid #d9d9f4;
+  border-radius: 30px;
+  color: #4936b5;
+}
+.ks-topics button:hover:enabled,
+.ks-topics button[aria-pressed='true'] {
+  color: white;
+  background: #5144cd;
+}
+.ks-ask form {
+  display: flex;
+  border-radius: 13px;
+  align-items: center;
+  gap: 3px;
+  border: 1px solid #d3d5ea;
+  background: white;
+  box-shadow: 0 3px 7px #20226706;
+  padding: 5px;
+}
+.ks-ask input {
+  font-size: 16px;
+  margin: 0;
+  padding: 0 7px;
+  width: 0;
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  border: 0;
+}
+.ks-ask form button {
+  height: 40px;
+  width: 40px;
+  display: grid;
+  place-items: center;
+  background: #5144cd;
+  color: white;
+  border-radius: 10px;
+}
+.ks-ask form .ks-mic {
+  background: #f2f1ff;
+  color: #4d3cc7;
+}
+.ks-ask .ks-mic[aria-pressed='true'] {
+  background: #ae242c;
+  color: white;
+}
+.ks-fine,
+.ks-reply small,
+.ks-highs small {
+  display: block;
+  color: #58627d;
+  font-weight: 600;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 12px;
+}
+.ks-reply:not(:empty) {
+  margin-top: 13px;
+  border-left: 3px solid #7966d9;
+  padding: 5px 0 5px 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ks-reply strong {
+  font-size: 13px;
+  color: #483bae;
+}
+.ks-reply p,
+.ks-reply small {
+  margin-top: 5px;
+}
+.ks-highs {
+  border-top: 1px solid #e1e5f0;
+  padding-inline: var(--sp);
+}
+.ks-highs summary {
+  list-style: none;
+  min-height: 56px;
+  cursor: pointer;
+  flex-wrap: wrap;
+  padding: 12px 0;
+  outline-offset: -2px;
+}
+.ks-highs summary::-webkit-details-marker {
+  display: none;
+}
+.ks-highs summary b {
+  font-weight: 800;
+}
+.ks-highs summary span {
+  font-weight: 650;
+  color: #59617b;
+  font-size: 13px;
+}
+.ks-highs summary svg:last-child {
+  margin-left: auto;
+}
+.ks-highs > div,
+.ks-highs > p,
+.ks-retry {
+  padding-bottom: 18px;
+}
+.ks-highs .ks-topics {
+  margin: 0 0 14px;
+}
+.ks-highs h3 {
+  font-weight: 800;
+  font-size: 17px;
+}
+.ks-highs ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.ks-highs li {
+  background: #f5f6fb;
+  border-radius: 10px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 12px;
+  font-weight: 650;
+}
+.ks-highs li strong {
+  font:
+    700 21px 'Barlow Condensed',
+    sans-serif;
+  color: #5144cd;
+}
+@media (max-width: 780px) {
+  .kb-studio {
+    margin: 15px 0;
+  }
+  .ks-pair,
+  .ks-highs ol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ks-ask {
+    border-left: 0;
+    border-top: 1px solid #e1e5f0;
+  }
+  .ks-pair > section {
+    padding-block: 16px;
+  }
+  .ks-highs summary span {
+    order: 4;
+    width: 100%;
+    padding-left: 25px;
+  }
+  .ks-heading {
+    gap: 7px;
+  }
+  .kb-studio h2 {
+    font-size: 18px;
+  }
+  .ks-lines li {
+    grid-template-columns: 39px 28px minmax(0, 1fr);
+    gap: 8px;
+  }
+  .ks-lines b {
+    width: 28px;
+    line-height: 28px;
+  }
+  .ks-lines p {
+    font-size: 13px;
+  }
+  .ks-topics button {
+    min-height: 39px;
+  }
+  .ks-ask input {
+    padding-inline: 4px;
+  }
+}

@@ -1,3 +1,4 @@
+import { shortLine } from '../shared/studio.js';
 import 'dotenv/config';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
@@ -139,7 +140,15 @@ it('replays more than one 500-row page through repeated innings and game changes
   await waitFor(peer.balls, 509);
   const final = await deliveries.appendBall(db, id, false, 'Wd');
   await waitFor(peer.balls, 510);
-  expect(peer.balls).toEqual([...rows.slice(3).map((r) => r.payload), final]);
+  // Compare every original field and the exact display-only fields for old records.
+  const expected = rows.slice(3).map(({ payload }) => ({
+    ...payload,
+    commentary: shortLine({ ...payload, type: 'ball' }),
+    commentarySource: 'local',
+  }));
+  expect(peer.balls).toEqual([...expected, final]);
+  const firstOld = await db.ball.findFirstOrThrow({ where: { matchId: id, seq: 4 } });
+  expect(firstOld.payload).toEqual(rows[3]!.payload);
 });
 it('recovers an event committed through a separate database client without a local notification', async () => {
   const id = await match();

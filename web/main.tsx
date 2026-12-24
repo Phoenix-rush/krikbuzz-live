@@ -1,3 +1,4 @@
+import { MatchStudio } from './MatchStudio.js';
 import { FanZone } from './FanZone.js';
 import { StrictMode, useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -71,6 +72,7 @@ function App() {
             )}
           </section>
         )}
+        {match && <MatchStudio key={'studio-' + match.id} match={match} user={user} />}
         {match && <FanZone key={'fanzone-' + match.id} match={match} user={user} />}
         <div className="content-grid">
           {match ? (

@@ -131,6 +131,8 @@ export function advance(old: State, requested: Outcome, limit = 20) {
 }
 export type BallEvent = ReturnType<typeof advance>['ball'] & {
   type: 'ball';
+  commentary?: string;
+  commentarySource?: 'gemini' | 'local';
   matchId: string;
   seq: number;
   createdAt: string;

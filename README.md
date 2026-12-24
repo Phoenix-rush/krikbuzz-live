@@ -1,6 +1,6 @@
 # Krikbuzz Live
 
-A mobile-first cricket match centre. The current build runs a continuous fictional T20 demo fixture with a PostgreSQL-backed transactional delivery log, WebSocket live delivery (`/ws`) with HTTP backup replay, over predictions with automatic settlement and a live leaderboard, moderated fan chat, fan accounts, and server-enforced roles. See [docs/REALTIME.md](docs/REALTIME.md) for the streaming and recovery design and [docs/FANS.md](docs/FANS.md) for the prediction and chat specification.
+A mobile-first cricket match centre. The current build runs a continuous fictional T20 demo fixture with a PostgreSQL-backed transactional delivery log, WebSocket live delivery (`/ws`) with optional Redis Pub/Sub multi-hub fan-out and HTTP backup replay, grounded AI ball commentary, Ask the Match (text + browser voice), 3-highlight innings recaps, opt-in Web Push wicket alerts, an offline PWA saved scorecard, over predictions with automatic settlement and a live leaderboard, moderated fan chat, fan accounts, and server-enforced roles. See [docs/REALTIME.md](docs/REALTIME.md) for streaming and recovery, [docs/FANS.md](docs/FANS.md) for predictions and chat, and [docs/STUDIO.md](docs/STUDIO.md) for match intelligence, offline PWA, Web Push, and two-instance scaling.
 
 ## Run locally
 
@@ -43,8 +43,13 @@ Use a dedicated local PostgreSQL 17 database. Run `npm ci` and `npm run setup`. 
 | POST /api/auth/login | Public | Send email and password. Returns 200 with token and user |
 | GET /api/auth/me | Bearer | Current public user fields |
 | GET /api/matches | Public | Object containing a matches array with id demo |
-| GET /api/matches/:id/score | Public | Current `seq`, JSON scoreboard `state`, `lastBallAt`, and latest 24 deliveries |
-| GET /api/matches/:id/balls?since=seq | Public | Ordered `balls` array containing every delivery after `since` |
+| GET /api/matches/:id/score | Public | Current `seq`, JSON scoreboard `state`, `lastBallAt`, and latest 24 deliveries (with `commentary` and `commentarySource`) |
+| GET /api/matches/:id/balls?since=seq | Public | Ordered `balls` array containing every delivery after `since` (with `commentary` and `commentarySource`) |
+| POST /api/matches/:id/ask | Public | Grounded Q&A (`question`, 1–240 chars, 30/min per IP) returning `{answer, seq, game, innings, engine, topic, supported}` (`supported: false` refusal on speculation) |
+| GET /api/matches/:id/recap | Public | Up to 2 completed innings `recaps` (`{title, highlights[3], engine, seq}`) newest first |
+| GET /api/matches/:id/alerts | Public | Returns `{publicKey}` VAPID key when Web Push is configured, or `null` |
+| POST /api/matches/:id/alerts | Bearer | Registers `{endpoint, keys: {p256dh, auth}}` push subscription (allowlisted push hosts, max 6 devices/user) -> 201 |
+| DELETE /api/matches/:id/alerts | Bearer | Unregisters caller's push subscription for `{endpoint}` -> 200 |
 | GET /api/matches/:id/predictions | Bearer | Caller's latest five personal predictions (`predictions`) including pending, settled, and void entries |
 | POST /api/matches/:id/predictions | Bearer | Lock a run-bucket prediction (`0-5`, `6-10`, `11+`) before the target over's first ball |
 | GET /api/matches/:id/leaderboard | Public | `seq` and up to 100 ranked fan standings (`rank`, `userId`, `name`, `points`, `predictions`) |
@@ -78,13 +83,17 @@ For a future deployment, use a long-running Node process, a durable PostgreSQL d
 | M2 | Transactional delivery log (`Ball`), persistent JSON scoreboard snapshots, looping `demo` simulator, REST catch-up (`?since=seq`), admin simulation |
 | M3 | Native `/ws` WebSocket delivery, post-commit room broadcast, 500 ms DB reconciliation, ordered replay, client `useLiveMatch` hook with HTTP backup, 50-client load & reconnect test |
 | M4–M5 | Transactional over predictions (`Prediction`) locked before the first ball, over-end settlement (`+10` exact / `+3` adjacent), live leaderboard, and moderated fan chat (`ChatMessage`, deterministic classifier or optional Gemini with local fallback, 5-in-10s rate limit) broadcast on `/ws?...&fans=1` |
-| M6 | AI commentary and Q&A pending |
-| M7 | Responsive live scoreboard with delivery animations, 6-ball current over tracker, recent deliveries drawer, Playing XI status, FanZone (predictions, standings, chat), keyboard navigation, and offline/reconnecting states |
-| Engineering | Additive Prisma migrations, 59 automated tests (API, cricket engine, realtime WebSocket, predictions/chat, moderation, client state machine, UI helpers), Docker image, production build, smoke/live/WS/mixed checks, and CI workflow |
-| Extras | Local loopback 50-client WS + mixed fan-load benchmarks verified on Day 4; Day 3 AWS public deployment verified prior to Day 4 (Day 4 not yet deployed) |
+| M6 | Grounded delivery commentary via cached Gemini grammar (`MatchLanguage`), Ask the Match Q&A (`/ask` topic chips, player/match aggregates, speculation refusal, browser voice input), and 3-highlight completed innings recaps (`MatchRecap`) |
+| M7 | Responsive live scoreboard with delivery animations, 6-ball current over tracker, recent deliveries drawer, Playing XI status, Match Studio (commentary, Ask, highlights, alerts), FanZone (predictions, standings, chat), keyboard navigation, offline PWA scorecard (`/sw.js`, `/offline.html`), and reconnecting states |
+| Engineering | Additive Prisma migrations (4 migrations), 75 automated tests across 8 files (including 16 `studio.test.ts` cases with real Redis), Docker image (`dist/server/replica.js`, `sw.js`), production build, `check-studio.mjs`, `check-pair.mjs`, `public-review.mjs`, smoke/live/WS/mixed checks, and Redis-backed CI workflow |
+| Extras / G1–G2 | Dual-hub Redis Pub/Sub (`compose.redis.yaml`, `server/bridge.ts`, `server/replica.ts`) verified on ports 4000/4001, 3-highlight innings summaries (`G2`), opt-in VAPID Web Push wicket alerts, voice Q&A, and offline PWA scorecard verified locally prior to rollout |
 
 Read [ARCHITECTURE.md](ARCHITECTURE.md) for the design. Record meaningful AI assistance, decisions and checks in [AI-USAGE.md](AI-USAGE.md).
 
 ## Fan features
 
 See [Predictions, standings and chat](docs/FANS.md) for the API, scoring rules, local setup, Gemini configuration and tests.
+
+## Match centre
+
+[AI features, alerts, offline mode and two-instance checks](docs/STUDIO.md) includes setup, endpoint contracts and limitations. Use the latest migrations. Run npm ci, npm run db:prepare and npm run check on a local database before starting.

@@ -1,0 +1,66 @@
+body {
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+  background: #f3f5f9;
+  color: #10162c;
+  margin: 0;
+}
+main {
+  max-width: 650px;
+  margin: 6vh auto;
+  padding: 16px;
+}
+.mark {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 900;
+}
+article {
+  margin: 20px 0;
+  padding: clamp(18px, 5vw, 34px);
+  color: white;
+  border-radius: 18px;
+  background: linear-gradient(122deg, #11182c, #29295c);
+}
+small {
+  color: #caf76e;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+h1 {
+  font-size: clamp(22px, 5vw, 32px);
+}
+strong {
+  font-size: 60px;
+  line-height: 1.1;
+  color: #c3f95d;
+}
+#trail {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#trail span {
+  background: #42497b;
+  min-width: 34px;
+  line-height: 34px;
+  border-radius: 24px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
+}
+#saved {
+  color: #d3d8ec;
+  font-size: 13px;
+}
+a {
+  background: #5144cd;
+  color: white;
+  display: inline-block;
+  text-decoration: none;
+  padding: 12px 18px;
+  border-radius: 10px;
+  font-weight: 700;
+}

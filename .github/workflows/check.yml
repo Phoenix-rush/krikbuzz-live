@@ -7,6 +7,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
       postgres:
         image: postgres:17-alpine
         env:
@@ -19,6 +26,7 @@ jobs:
           --health-cmd "pg_isready -U runner -d krikbuzz_ci"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
+      TEST_REDIS_URL: redis://127.0.0.1:6379
       DATABASE_URL: postgresql://runner:${{ github.run_id }}-${{ github.run_attempt }}-ci@127.0.0.1:5432/krikbuzz_ci
     steps:
       - uses: actions/checkout@v4
