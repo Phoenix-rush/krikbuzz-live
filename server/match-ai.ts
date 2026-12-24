@@ -352,7 +352,7 @@ export async function describeInnings(
   const vote = await run(
     'Edit a cricket innings recap. Choose three distinct highlight indexes, zero-based. Prefer important contributions, turning points and variety. Respond as JSON with one field picks containing the three integers.',
     { title, facts },
-    'background',
+    'recap',
   );
   const picks = (vote as { picks?: unknown } | null)?.picks;
   const valid =

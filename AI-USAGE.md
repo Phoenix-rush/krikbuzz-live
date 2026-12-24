@@ -27,3 +27,13 @@ Antigravity applied the 39-path Day 5–6 installer onto commit `6e42f61`, updat
 - Dual-hub Redis tests (`npm start` on 4000 + `node dist/server/replica.js` on 4001, `KB_AI=local`, `KB_MODERATION=local`): `check-pair.mjs` (`{"hubs":2,"balls":4,"first":9703,"last":9706,"relayed":4,"identical":true}`), `public-review.mjs --local` (50 × 30 WS `conservativeMax: 26 ms`, 0 gaps/duplicates/mismatches), and `check-mixed.mjs` (`200` chat deliveries, `conservativeMax: 21 ms`, 0 gaps).
 - `docker build -t krikbuzz-live:studio .`: image verified with `dist/server/generated`, `dist/server/replica.js`, `sw.js`, `offline.js`, and zero `.env`.
 - Chromium browser verification on the production build (`http://127.0.0.1:4000/`): commentary expansion to 24 deliveries, grounded Q&A chips & speculation refusal, voice mic button state, 3-highlight innings recaps, 6-viewport responsive check (`320px`–`1440px`, 0 overflow), and real Service Worker `/offline.html` + `/offline.js` cached scorecard reload when the server stopped.
+
+## AI request limits
+
+ChatGPT helped reproduce unattended recap usage, separate the rolling limits for questions, language refreshes and recaps, and add mock-clock tests. See docs/STUDIO.md for the limits and fallbacks.
+
+Antigravity verified the unpatched `f6613b8` `server/gemini.ts` shared 64-call rolling pool, applied `Krikbuzz-AI-Budget` (`server/gemini.ts`, `server/match-ai.ts`, `tests/ai-budget.test.ts`, `docs/STUDIO.md`, `AI-USAGE.md`), aligned `README.md` (`80 tests across 9 files`) and `ARCHITECTURE.md` with the AccioJob submission checklist, and ran post-edit verification:
+- `npm run check` with local Redis (`TEST_REDIS_URL=redis://127.0.0.1:6392`): **9 test files, 80/80 tests passed** (including all 5 new fake-clock budget tests in `tests/ai-budget.test.ts`) + clean TypeScript/Vite build.
+- `npm audit`: `0` vulnerabilities across 414 packages.
+- `public-review.mjs --local` (`http://127.0.0.1:4000/`, local AI/moderation): passed (`1500` WS obs, `conservativeMax: 24 ms`, `0` gaps/duplicates/mismatches).
+- `node scripts/check-studio.mjs`: observed local outbound Gemini timeouts (`commentary: true, ask: false, recap: false` on first run and `TimeoutError` at `12015 ms` from local host), confirming graceful local fallback without breaking scorebook responses or recaps.

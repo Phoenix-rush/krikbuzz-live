@@ -62,3 +62,11 @@ Use Node 24, PostgreSQL and the existing local setup. Run `npm ci`, `npm run db:
 The second process only serves WebSocket upgrades and internal readiness checks. Keep its port and Redis private. The primary handles all API requests, simulation, language refresh and push. A proxy can split only the exact /ws path between the two hubs. On broker loss the replica disconnects clients and rejects upgrades until connected again. Clients recover balls by sequence from PostgreSQL. Chat and standings refresh from their snapshots after reconnect. Redis Pub/Sub is transient. A second process on one machine increases fan-out capacity but leaves a single host failure domain.
 
 For a much larger audience, measure socket memory, outgoing bytes per delivery, slow-client disconnects, reconnect bursts and database replay backlog. Keep the per-room cache bounded. Add independent hubs behind a load balancer, distribute read load, and move push and recap work to a durable job queue with idempotent consumers if delivery guarantees become necessary.
+
+### Protecting model calls during unattended play
+
+Every innings can finish in about four minutes in the accelerated demo. The server computes three highlights even when the model is unavailable. The default rolling limit of 64 attempted requests per process now reserves up to 32 for questions, 28 for selecting recap facts and 4 for reusable commentary plans. Recap attempts are spaced roughly 51 minutes apart at this limit. In between, the app publishes a three-item local recap immediately. The engine field identifies the source.
+
+A smaller configured daily limit is split proportionally. Questions get half rounded up, the remaining automatic budget reserves one eighth rounded up for language plans and the rest goes to recaps. A zero limit disables these calls. All three categories share the existing per-minute and concurrency ceilings and provider cooldown. Failures count as attempts. The limits reset on process restart. The separate moderation client, diagnostic processes and provider account quotas are outside this counter. An available local slot does not guarantee provider capacity.
+
+Run the five fake-clock tests with `npx vitest run tests/ai-budget.test.ts`. They use a stubbed provider and consume no live quota.

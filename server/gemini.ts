@@ -1,12 +1,9 @@
 import 'dotenv/config';
 // Only server-side prompts assembled from whitelisted categories ever reach this client.
-export type Generate = (
-  system: string,
-  input: object,
-  priority?: 'interactive' | 'background',
-) => Promise<unknown>;
+type Priority = 'interactive' | 'background' | 'recap';
+export type Generate = (system: string, input: object, priority?: Priority) => Promise<unknown>;
 export function makeGenerator(key: string | undefined, call: typeof fetch = fetch): Generate {
-  const times: number[] = [];
+  const times: Array<{ at: number; priority: Priority }> = [];
   let cooldown = 0,
     active = 0;
   const limit = (value: string | undefined, max: number, normal: number) => {
@@ -15,13 +12,35 @@ export function makeGenerator(key: string | undefined, call: typeof fetch = fetc
   };
   const perMinute = limit(process.env.KB_AI_RPM, 30, 4);
   const perDay = limit(process.env.KB_AI_DAILY, 500, 64);
+  // Keep the existing ceiling. A busy demo cannot spend the question budget
+  // on unattended innings, and popular questions cannot starve plan refreshes.
+  const day = 86_400_000;
+  const automatic = Math.floor(perDay / 2);
+  const plans = Math.ceil(automatic / 8);
+  const capacity = {
+    interactive: perDay - automatic,
+    background: plans,
+    recap: automatic - plans,
+  };
+  let nextRecapAt = 0;
   return async (system, input, priority = 'interactive') => {
     const now = Date.now();
-    while (times.length && times[0]! <= now - 86400000) times.shift();
-    const recent = times.filter((t) => t > now - 60000).length;
-    if (!key || active >= 2 || now < cooldown || recent >= perMinute || times.length >= perDay)
+    while (times.length && times[0]!.at <= now - day) times.shift();
+    const recent = times.filter((item) => item.at > now - 60_000).length;
+    const used = times.filter((item) => item.priority === priority).length;
+    if (
+      !key ||
+      active >= 2 ||
+      now < cooldown ||
+      recent >= perMinute ||
+      times.length >= perDay ||
+      used >= capacity[priority] ||
+      (priority === 'recap' && now < nextRecapAt)
+    )
       return null;
-    times.push(now);
+    // Reserve each attempt synchronously before fetch. Even a failed call counts.
+    times.push({ at: now, priority });
+    if (priority === 'recap') nextRecapAt = now + Math.ceil(day / capacity.recap);
     active++;
     try {
       const response = await call(
@@ -29,14 +48,14 @@ export function makeGenerator(key: string | undefined, call: typeof fetch = fetc
         {
           method: 'POST',
           redirect: 'error',
-          signal: AbortSignal.timeout(priority === 'background' ? 9000 : 3200),
+          signal: AbortSignal.timeout(priority !== 'interactive' ? 9000 : 3200),
           headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: system }] },
             contents: [{ role: 'user', parts: [{ text: JSON.stringify(input) }] }],
             generationConfig: {
-              temperature: priority === 'background' ? 0.55 : 0.1,
-              maxOutputTokens: priority === 'background' ? 2800 : 420,
+              temperature: priority !== 'interactive' ? 0.55 : 0.1,
+              maxOutputTokens: priority !== 'interactive' ? 2800 : 420,
               responseMimeType: 'application/json',
             },
           }),
