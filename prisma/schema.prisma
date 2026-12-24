@@ -14,6 +14,8 @@ enum Role {
 }
 
 model User {
+  predictions Prediction[]
+  messages ChatMessage[]
   id           String   @id @default(uuid()) @db.Uuid
   email        String   @unique @db.VarChar(254)
   name         String   @db.VarChar(50)
@@ -23,6 +25,8 @@ model User {
 }
 
 model Match {
+  predictions Prediction[]
+  messages ChatMessage[]
   id           String   @id
   home         String
   away         String
@@ -47,4 +51,34 @@ model Ball {
 
   @@id([matchId, seq])
   @@index([matchId, game, innings, over])
+}
+
+model Prediction {
+  id String @id @default(uuid()) @db.Uuid
+  matchId String
+  userId String @db.Uuid
+  game Int
+  innings Int
+  over Int
+  bucket String @db.VarChar(4)
+  points Int?
+  runs Int?
+  voided Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  @@unique([matchId,game,innings,over,userId])
+  @@index([matchId,userId,createdAt])
+}
+
+model ChatMessage {
+  id Int @id @default(autoincrement())
+  matchId String
+  userId String @db.Uuid
+  text String @db.VarChar(280)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  @@index([matchId,id])
+  @@index([userId,createdAt])
 }

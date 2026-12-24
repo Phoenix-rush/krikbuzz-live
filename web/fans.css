@@ -1,0 +1,467 @@
+.fan-zone {
+  --fz-space: clamp(16px, 2.2vw, 25px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.36fr) minmax(330px, 1fr);
+  grid-template-areas: 'error error' 'pick chat' 'rank chat';
+  gap: 0 22px;
+  margin: 22px 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #151d37;
+  font-variant-numeric: tabular-nums;
+}
+.fan-zone > section {
+  min-width: 0;
+  border-radius: 18px;
+}
+.fan-zone button:disabled {
+  cursor: default;
+}
+.fan-zone h2 {
+  letter-spacing: -0.65px;
+  font-weight: 800;
+  font-size: 20px;
+  line-height: 1.2;
+}
+.fz-issue {
+  grid-area: error;
+  margin-bottom: 14px;
+  font-weight: 700;
+}
+.fz-rank,
+.fz-chat {
+  background: white;
+  border: 1px solid #dfe4ef;
+  overflow: hidden;
+}
+.fz-predict {
+  grid-area: pick;
+  padding: var(--fz-space);
+  background:
+    repeating-radial-gradient(
+        circle at 97% -10%,
+        transparent 0 21px,
+        #ffffff12 22px 23px,
+        transparent 24px 37px
+      )
+      top right/210px 120px no-repeat,
+    linear-gradient(115deg, #35278a, #5142c8 80%, #6457df);
+  color: white;
+}
+.fz-kicker,
+.fz-heading h2,
+.fz-compose small,
+.fz-action > *,
+.fz-compose > a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fz-kicker {
+  font-size: 11px;
+  letter-spacing: 1.3px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #d2ff82;
+}
+.fz-predict h2 {
+  margin-top: 10px;
+  font-size: clamp(22px, 2.15vw, 28px);
+  font-weight: 800;
+}
+.fz-predict h2 span,
+.fz-feedback b {
+  color: #ccff72;
+}
+.fz-sub {
+  color: #ebeaff;
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: 6px;
+}
+.fz-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 19px 0 16px;
+}
+.fz-options button {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  position: relative;
+  border-radius: 11px;
+  color: white;
+  border: 1px solid #ffffff66;
+  background: #24176660;
+  min-height: 60px;
+  padding: 12px 4px;
+  font:
+    700 28px/1.2 'Barlow Condensed',
+    sans-serif;
+}
+.fz-options small {
+  font:
+    650 13px Manrope,
+    Arial,
+    sans-serif;
+}
+.fz-options svg {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+.fz-options button:hover:enabled {
+  border-color: #d5ff8a;
+}
+.fz-options button[aria-pressed='true'] {
+  background: #f5f8ff;
+  color: #30227d;
+  border-color: white;
+  opacity: 1;
+}
+.fz-action {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.fz-action > a,
+.fz-action > strong,
+.fz-action > button,
+.fz-compose > a,
+.fz-compose form button {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.2;
+  min-height: 44px;
+  border-radius: 10px;
+  justify-content: center;
+  padding: 11px 17px;
+  background: #c3f95d;
+  color: #181e37;
+}
+.fz-action > strong {
+  background: #21135d66;
+  color: #d5ff87;
+}
+.fz-action button:disabled {
+  background: #e4defa;
+}
+.fz-action small {
+  display: block;
+  color: #edeaff;
+  font-weight: 600;
+  font-size: 12px;
+}
+.fz-predict :focus-visible {
+  outline-color: #d8ff9b;
+}
+.fz-feedback {
+  font-size: 13px;
+  font-weight: 650;
+}
+.fz-feedback p:first-child {
+  border-top: 1px solid #ffffff40;
+  padding-top: 12px;
+  margin-top: 14px;
+}
+.fz-feedback p + p {
+  margin-top: 5px;
+}
+.fz-feedback button {
+  text-decoration: underline;
+}
+.fz-feedback b {
+  display: inline-block;
+  padding-left: 6px;
+  white-space: nowrap;
+}
+.fz-rank {
+  grid-area: rank;
+  margin-top: 20px;
+  padding-bottom: 8px;
+}
+.fz-heading,
+.fz-by {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.fz-heading {
+  padding: 20px var(--fz-space);
+  border-bottom: 1px solid #e5e9f0;
+}
+.fz-heading svg,
+.fz-toggle {
+  color: #4f41bf;
+}
+.fz-heading small,
+.fz-hint,
+.fz-by time,
+.fz-compose small,
+.fz-quiet {
+  color: #56617d;
+  font-size: 12px;
+  font-weight: 600;
+}
+.fz-hint {
+  padding: 15px var(--fz-space) 10px;
+  font-size: 14px;
+}
+.fz-rank ol {
+  max-height: 270px;
+  overflow-y: auto;
+}
+.fz-rank li {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 10px;
+  min-height: 48px;
+  padding: 7px var(--fz-space);
+}
+.fz-rank li + li {
+  border-top: 1px solid #eff1f7;
+}
+.fz-rank li[data-me='true'] {
+  background: #f1efff;
+}
+.fz-rank li strong,
+.fz-by strong {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  font-weight: 800;
+}
+.fz-rank li span:last-child {
+  font-weight: 800;
+  color: #4837b9;
+}
+.fz-rank-number,
+.fz-avatar,
+.fz-compose form button {
+  display: grid;
+  place-items: center;
+}
+.fz-rank-number,
+.fz-avatar {
+  background: #f0f2f7;
+  font-weight: 800;
+  border-radius: 50%;
+  width: 27px;
+  height: 27px;
+  font-size: 13px;
+}
+.fz-rank li:first-child .fz-rank-number {
+  color: #735014;
+  background: #ffebae;
+}
+.fz-toggle {
+  font-size: 13px;
+  font-weight: 800;
+  min-height: 40px;
+  padding: 8px var(--fz-space);
+}
+.fz-chat {
+  grid-area: chat;
+  display: flex;
+  flex-direction: column;
+  min-height: 356px;
+}
+.fz-status {
+  font-size: 12px;
+  color: #705404;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fz-status[data-live='true'] {
+  color: #08734c;
+}
+.fz-status:before {
+  content: '';
+  background: currentColor;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.fz-history {
+  overflow: auto;
+  min-height: 165px;
+  flex: 1 1 0;
+  height: 0;
+  overscroll-behavior: contain;
+  padding: 6px var(--fz-space);
+  outline-offset: -4px;
+}
+.fz-history:focus-visible {
+  outline-offset: -3px;
+}
+.fz-quiet {
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  height: 100%;
+  gap: 5px;
+  text-align: center;
+}
+.fz-quiet strong {
+  color: #222a44;
+  font-size: 16px;
+}
+.fz-quiet svg {
+  margin-bottom: 6px;
+  color: #6357c8;
+}
+.fz-message {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 11px;
+  padding: 11px 0;
+}
+.fz-message p {
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.fz-avatar {
+  width: 34px;
+  height: 34px;
+  background: #e5e1ff;
+  color: #4934b1;
+}
+.fz-avatar[data-hue='1'] {
+  background: #ffe5df;
+  color: #9c3f28;
+}
+.fz-avatar[data-hue='2'] {
+  background: #d6f6ec;
+  color: #0e6b4d;
+}
+.fz-message[data-self='true'] .fz-avatar {
+  background: #302577;
+  color: #ceff7f;
+}
+.fz-message[data-self='true'] strong {
+  color: #4934b1;
+}
+.fz-by {
+  align-items: baseline;
+  font-size: 13px;
+}
+.fz-by time {
+  flex: none;
+  font-size: 11px;
+}
+.fz-compose {
+  border-top: 1px solid #e5e9f0;
+  padding: 15px var(--fz-space);
+}
+.fz-compose form {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.fz-compose form input {
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  font-size: 16px;
+}
+.fz-compose form button,
+.fz-compose > a {
+  background: #5144cd;
+  color: #fff;
+}
+.fz-compose form button {
+  width: 46px;
+  min-height: 46px;
+  padding: 0;
+}
+.fz-compose div:not(:empty) {
+  margin-top: 8px;
+  color: #932c1d;
+  font-size: 13px;
+  font-weight: 700;
+}
+.fz-compose small {
+  margin-top: 10px;
+  gap: 6px;
+  line-height: 1.45;
+}
+.fz-compose small svg {
+  flex-shrink: 0;
+}
+@media (max-width: 940px) {
+  .fz-action > button,
+  .fz-action > a,
+  .fz-action > strong {
+    width: 100%;
+  }
+  .fz-options button {
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  .fz-options svg {
+    width: 12px;
+    right: 3px;
+    top: 2px;
+  }
+}
+@media (max-width: 780px) {
+  .fan-zone {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'error' 'pick' 'chat' 'rank';
+    margin: 15px 0;
+  }
+  .fz-rank,
+  .fz-chat {
+    margin-top: 15px;
+  }
+  .fz-chat {
+    height: 415px;
+  }
+  .fz-action small {
+    font-size: 12px;
+  }
+  .fz-options {
+    gap: 7px;
+    margin: 14px 0;
+  }
+  .fz-heading {
+    padding-block: 16px;
+  }
+}
+@media (max-width: 400px) {
+  .fz-heading {
+    flex-wrap: wrap;
+  }
+  .fz-heading h2 {
+    font-size: 18px;
+  }
+  .fz-heading small {
+    font-size: 11px;
+  }
+  .fz-message {
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 8px;
+  }
+  .fz-avatar {
+    width: 28px;
+    height: 28px;
+  }
+  .fz-options button {
+    font-size: 24px;
+  }
+  .fz-by {
+    flex-wrap: wrap;
+    gap: 2px 6px;
+  }
+}

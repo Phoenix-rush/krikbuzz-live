@@ -1,3 +1,6 @@
+import { subscribeFans } from './fan-events.js';
+import { standings } from './predictions.js';
+import type { FanFrame } from '../shared/fans.js';
 import type { IncomingMessage, Server } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
 import { WebSocket, WebSocketServer } from 'ws';
@@ -11,6 +14,7 @@ type Peer = {
   ready: boolean;
   sending: boolean;
   alive: boolean;
+  fans: boolean;
 };
 
 const maxBuffered = 256 * 1024;
@@ -36,6 +40,22 @@ class Room {
     if (seq <= this.head) return;
     this.head = seq;
     for (const peer of this.peers) this.wake(peer);
+  }
+
+  broadcast(frame: FanFrame) {
+    const raw = JSON.stringify(frame);
+    for (const p of this.peers) {
+      if (!p.fans || !p.ready || p.socket.readyState !== WebSocket.OPEN) continue;
+      if (p.socket.bufferedAmount > maxBuffered) {
+        p.socket.terminate();
+        continue;
+      }
+      try {
+        p.socket.send(raw);
+      } catch {
+        p.socket.terminate();
+      }
+    }
   }
 
   private getMatch() {
@@ -104,7 +124,7 @@ class Room {
 
   private async pump(peer: Peer) {
     const ws = peer.socket;
-    // This is the only writer. A live ball can never overtake a replayed ball.
+    // This is the only ball writer. A live ball can never overtake a replayed ball.
     while (ws.readyState === WebSocket.OPEN && peer.cursor < this.head) {
       const cached = this.recent.get(peer.cursor + 1);
       if (cached) {
@@ -148,9 +168,26 @@ export function attachRealtime(server: Server, db: Database) {
     maxPayload: 1024,
     clientTracking: true,
   });
+  const unsubscribeFans = subscribeFans(db, (frame) => rooms.get(frame.matchId)?.broadcast(frame));
   const unsubscribe = onCommit(db, (ball) => {
     const room = rooms.get(ball.matchId);
     if (room) room.advance(ball.seq, JSON.stringify(ball));
+    if (
+      room &&
+      (ball.overEnded || ball.phase !== 'playing') &&
+      [...room.peers].some((p) => p.fans)
+    ) {
+      void standings(db, ball.matchId)
+        .then((leaderboard) =>
+          room.broadcast({
+            type: 'leaderboard',
+            matchId: ball.matchId,
+            seq: ball.seq,
+            leaderboard,
+          }),
+        )
+        .catch(() => console.warn('Leaderboard update deferred.'));
+    }
   });
   const reconcile = setInterval(() => {
     for (const room of rooms.values()) void room.reconcile();
@@ -203,6 +240,7 @@ export function attachRealtime(server: Server, db: Database) {
         ready: false,
         sending: false,
         alive: true,
+        fans: q.get('fans') === '1',
       };
       ws.on('error', () => ws.terminate());
       ws.on('pong', () => {
@@ -223,6 +261,7 @@ export function attachRealtime(server: Server, db: Database) {
     stopped = true;
     clearInterval(heartbeat);
     clearInterval(reconcile);
+    unsubscribeFans();
     unsubscribe();
     server.off('upgrade', upgrade);
     for (const ws of hub.clients) ws.terminate();

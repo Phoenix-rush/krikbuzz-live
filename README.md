@@ -1,6 +1,6 @@
 # Krikbuzz Live
 
-A mobile-first cricket match centre. The current build runs a continuous fictional T20 demo fixture with a PostgreSQL-backed transactional delivery log, WebSocket live delivery (`/ws`) with HTTP backup replay, fan accounts, and server-enforced roles. See [docs/REALTIME.md](docs/REALTIME.md) for the streaming and recovery design.
+A mobile-first cricket match centre. The current build runs a continuous fictional T20 demo fixture with a PostgreSQL-backed transactional delivery log, WebSocket live delivery (`/ws`) with HTTP backup replay, over predictions with automatic settlement and a live leaderboard, moderated fan chat, fan accounts, and server-enforced roles. See [docs/REALTIME.md](docs/REALTIME.md) for the streaming and recovery design and [docs/FANS.md](docs/FANS.md) for the prediction and chat specification.
 
 ## Run locally
 
@@ -38,13 +38,18 @@ Use a dedicated local PostgreSQL 17 database. Run `npm ci` and `npm run setup`. 
 | GET /api/health | Public | 200 with exactly `{"status":"ok"}` |
 | GET /api/ready | Public | 200 if the database answers, otherwise 503 |
 | GET /api/clock | Public | `{epochMs}` from PostgreSQL `clock_timestamp()` for latency calibration |
-| GET /ws?matchId=demo&since=seq | Public | Read-only WebSocket stream sending JSON `type: "ball"` frames in `seq` order |
+| GET /ws?matchId=demo&since=seq[&fans=1] | Public | Read-only WebSocket stream sending JSON `type: "ball"` frames in `seq` order, plus `type: "chat"` and `type: "leaderboard"` frames when `fans=1` |
 | POST /api/auth/signup | Public | Send email, password and name. Returns 201 with token and user |
 | POST /api/auth/login | Public | Send email and password. Returns 200 with token and user |
 | GET /api/auth/me | Bearer | Current public user fields |
 | GET /api/matches | Public | Object containing a matches array with id demo |
 | GET /api/matches/:id/score | Public | Current `seq`, JSON scoreboard `state`, `lastBallAt`, and latest 24 deliveries |
 | GET /api/matches/:id/balls?since=seq | Public | Ordered `balls` array containing every delivery after `since` |
+| GET /api/matches/:id/predictions | Bearer | Caller's latest five personal predictions (`predictions`) including pending, settled, and void entries |
+| POST /api/matches/:id/predictions | Bearer | Lock a run-bucket prediction (`0-5`, `6-10`, `11+`) before the target over's first ball |
+| GET /api/matches/:id/leaderboard | Public | `seq` and up to 100 ranked fan standings (`rank`, `userId`, `name`, `points`, `predictions`) |
+| GET /api/matches/:id/chat | Public | Latest 50 chat messages in ascending ID order and active `moderation` mode (`gemini` or `local`) |
+| POST /api/matches/:id/chat | Bearer | Moderated fan chat post (1–280 chars, 5-in-10s advisory-locked limit with `429 Retry-After`, `422` rejection on blocked speech) |
 | GET /api/admin/overview | Admin | Counts of matches and users |
 | POST /api/matches/:id/simulate | Admin | Appends and persists one simulated delivery (`401` anonymous, `403` fan, `200` admin) |
 
@@ -72,9 +77,14 @@ For a future deployment, use a long-running Node process, a durable PostgreSQL d
 | M1 | Fan signup, login, bearer identity, server-side admin permissions, tests |
 | M2 | Transactional delivery log (`Ball`), persistent JSON scoreboard snapshots, looping `demo` simulator, REST catch-up (`?since=seq`), admin simulation |
 | M3 | Native `/ws` WebSocket delivery, post-commit room broadcast, 500 ms DB reconciliation, ordered replay, client `useLiveMatch` hook with HTTP backup, 50-client load & reconnect test |
-| M4–M6 | Predictions, fan chat and AI commentary/Q&A pending |
-| M7 | Responsive live scoreboard with delivery animations, 6-ball current over tracker, recent deliveries drawer, Playing XI status, keyboard navigation, and offline/reconnecting states |
-| Engineering | Additive Prisma migrations, 45 automated tests (API, cricket engine, realtime WebSocket, client state machine, UI helpers), Docker image, production build, smoke/live/WS checks, and CI workflow |
-| Extras | Pending. Local loopback 50-client benchmark verified; public deployment benchmark pending |
+| M4–M5 | Transactional over predictions (`Prediction`) locked before the first ball, over-end settlement (`+10` exact / `+3` adjacent), live leaderboard, and moderated fan chat (`ChatMessage`, deterministic classifier or optional Gemini with local fallback, 5-in-10s rate limit) broadcast on `/ws?...&fans=1` |
+| M6 | AI commentary and Q&A pending |
+| M7 | Responsive live scoreboard with delivery animations, 6-ball current over tracker, recent deliveries drawer, Playing XI status, FanZone (predictions, standings, chat), keyboard navigation, and offline/reconnecting states |
+| Engineering | Additive Prisma migrations, 59 automated tests (API, cricket engine, realtime WebSocket, predictions/chat, moderation, client state machine, UI helpers), Docker image, production build, smoke/live/WS/mixed checks, and CI workflow |
+| Extras | Local loopback 50-client WS + mixed fan-load benchmarks verified on Day 4; Day 3 AWS public deployment verified prior to Day 4 (Day 4 not yet deployed) |
 
 Read [ARCHITECTURE.md](ARCHITECTURE.md) for the design. Record meaningful AI assistance, decisions and checks in [AI-USAGE.md](AI-USAGE.md).
+
+## Fan features
+
+See [Predictions, standings and chat](docs/FANS.md) for the API, scoring rules, local setup, Gemini configuration and tests.

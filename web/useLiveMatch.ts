@@ -1,3 +1,4 @@
+import { dispatchFan } from './fanChannel.js';
 import { useEffect, useRef, useState } from 'react';
 import { advance, type BallEvent, type ScoreView } from '../shared/cricket.js';
 import type { Fixture } from '../shared/contracts.js';
@@ -40,6 +41,9 @@ const empty: Feed = { data: null, status: 'connecting', liveSeq: null };
 // Mount once in the component that owns the score. Children share a single cursor.
 export function useLiveMatch({ id, oversPerSide }: Pick<Fixture, 'id' | 'oversPerSide'>) {
   const [feed, setFeed] = useState<Feed>(empty);
+  useEffect(() => {
+    dispatchFan({ type: 'score', matchId: id, data: feed.data, status: feed.status });
+  }, [id, feed]);
   const retryAction = useRef<() => void>(() => {});
   useEffect(() => {
     const path = '/api/matches/' + encodeURIComponent(id);
@@ -108,6 +112,7 @@ export function useLiveMatch({ id, oversPerSide }: Pick<Fixture, 'id' | 'oversPe
         const url = new URL('/ws', window.location.href);
         url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
         url.searchParams.set('matchId', id);
+        url.searchParams.set('fans', '1');
         url.searchParams.set('since', String(current.seq));
         const ws = (socket = new WebSocket(url));
         watch();
@@ -119,6 +124,10 @@ export function useLiveMatch({ id, oversPerSide }: Pick<Fixture, 'id' | 'oversPe
           if (token !== generation || !current) return;
           try {
             const event = JSON.parse(message.data);
+            if (event?.matchId === id && (event.type === 'chat' || event.type === 'leaderboard')) {
+              dispatchFan(event);
+              return;
+            }
             if (event?.type !== 'ball') return;
             const next = applyBall(current, event, { id, oversPerSide });
             if (next === current) return;

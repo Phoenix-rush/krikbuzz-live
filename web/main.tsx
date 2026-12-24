@@ -1,3 +1,4 @@
+import { FanZone } from './FanZone.js';
 import { StrictMode, useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { UserRound, RefreshCw } from 'lucide-react';
@@ -54,7 +55,7 @@ function App() {
       </header>
       <main className="wrap" id="content">
         {match ? (
-          <LiveScore key={match.id} match={match} onStateChange={setMatchState} />
+          <LiveScore key={'score-' + match.id} match={match} onStateChange={setMatchState} />
         ) : (
           <section className="hero status" role="status">
             {error ? (
@@ -70,6 +71,7 @@ function App() {
             )}
           </section>
         )}
+        {match && <FanZone key={'fanzone-' + match.id} match={match} user={user} />}
         <div className="content-grid">
           {match ? (
             <PlayingXI match={match} matchState={matchState} />

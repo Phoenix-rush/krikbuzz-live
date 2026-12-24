@@ -1,3 +1,4 @@
+import { fanRoutes } from './fan-routes.js';
 import { matchRoutes } from './match-routes.js';
 import express, { type ErrorRequestHandler } from 'express';
 import helmet from 'helmet';
@@ -61,6 +62,7 @@ export function createApp({ db, secret, proxyHops = 0, authLimit = 60 }: Options
     res.json({ users, matches });
   });
 
+  app.use('/api/matches', fanRoutes(db, auth.requireUser));
   app.use('/api/matches', matchRoutes(db, auth.requireUser, auth.requireAdmin));
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Unknown API route.' }));
   app.use(express.static(resolve('dist/web'), { index: 'index.html' }));

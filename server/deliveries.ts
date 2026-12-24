@@ -1,3 +1,4 @@
+import { settleOver } from './predictions.js';
 import { notifyCommitted } from './committed.js';
 import type { Database } from './db.js';
 import {
@@ -68,6 +69,7 @@ export async function appendBall(
           payload: event,
         },
       });
+      await settleOver(tx, event);
       await tx.match.update({ where: { id: matchId }, data: { score: state } });
       return event;
     },
